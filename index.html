@@ -138,6 +138,14 @@ let lastTime = 0;
 let spawnTimer = 0;
 let cloudTimer = 0;
 
+// Desde 20 puntos se alternan indefinidamente:
+// 30 s de nubes -> 30 s de obstáculos -> 30 s de nubes...
+let specialCycleStarted = false;
+let specialMode = "obstacles";
+let specialModeTimer = 0;
+const SPECIAL_START_SCORE = 20;
+const SPECIAL_DURATION = 30;
+
 const gravity = 1450;
 const jumpForce = -440;
 
@@ -194,7 +202,9 @@ function createBuildings() {
         "#546e7a",
         "#90a4ae",
         "#455a64"
-      ][Math.floor(Math.random() * 5)]
+      ][Math.floor(Math.random() * 5)],
+      windowSeed: Math.floor(Math.random() * 1000000),
+      windowPattern: []
     });
 
     x += width + 8;
@@ -215,6 +225,10 @@ function resetGame() {
 
   spawnTimer = 0;
   cloudTimer = 1.5;
+
+  specialCycleStarted = false;
+  specialMode = "obstacles";
+  specialModeTimer = 0;
 
   gameRunning = true;
 
@@ -255,16 +269,27 @@ window.addEventListener("keydown", e => {
 });
 
 function spawnObstacle() {
-  const gap = Math.max(150, H * 0.25 - score * 1.2);
+  // Mantener un hueco jugable y evitar que los obstáculos aparezcan
+  // demasiado juntos o con una abertura excesivamente difícil.
+  const gap = Math.max(185, Math.min(230, H * 0.29));
 
-  const minTop = 100;
-  const maxTop = H - gap - 150;
+  const minTop = 95;
+  const maxTop = Math.max(minTop + 20, H - gap - 125);
 
   const topHeight =
-    minTop + Math.random() * Math.max(30, maxTop - minTop);
+    minTop + Math.random() * (maxTop - minTop);
+
+  const lastObstacle =
+    obstacles.length ? obstacles[obstacles.length - 1] : null;
+
+  const minDistance = 300;
+
+  const startX = lastObstacle
+    ? Math.max(W + 100, lastObstacle.x + lastObstacle.width + minDistance)
+    : W + 100;
 
   obstacles.push({
-    x: W + 100,
+    x: startX,
     width: 100,
     topHeight,
     gap,
@@ -293,48 +318,95 @@ function update(dt) {
     Math.min(0.9, cat.velocity / 700)
   );
 
-  const obstacleSpeed = 280 + Math.min(score * 3, 170);
+  // A partir de 20 puntos, alternamos 30 segundos de nubes
+  // y 30 segundos de obstáculos, indefinidamente.
+  if (!specialCycleStarted && score >= SPECIAL_START_SCORE) {
+    specialCycleStarted = true;
+    specialMode = "clouds";
+    specialModeTimer = SPECIAL_DURATION;
 
-  spawnTimer -= dt;
-
-  if (spawnTimer <= 0) {
-    spawnObstacle();
-
-    // Cada vez aparecen algo más rápido.
-    spawnTimer = Math.max(1.25, 2.0 - score * 0.015);
+    obstacles = [];
+    spawnTimer = Infinity;
+    cloudTimer = 0;
   }
 
-  for (const obstacle of obstacles) {
-    obstacle.x -= obstacleSpeed * dt;
+  if (specialCycleStarted) {
+    specialModeTimer -= dt;
 
-    if (
-      !obstacle.passed &&
-      obstacle.x + obstacle.width < cat.x
-    ) {
-      obstacle.passed = true;
-      score++;
+    if (specialModeTimer <= 0) {
+      specialMode =
+        specialMode === "clouds"
+          ? "obstacles"
+          : "clouds";
 
-      scoreElement.textContent = score;
+      specialModeTimer = SPECIAL_DURATION;
+
+      if (specialMode === "clouds") {
+        obstacles = [];
+        spawnTimer = Infinity;
+        cloudTimer = 0;
+      } else {
+        clouds = [];
+        spawnTimer = 0;
+        cloudTimer = Infinity;
+      }
     }
   }
 
-  obstacles = obstacles.filter(o => o.x + o.width > -50);
+  const obstacleSpeed = 280 + Math.min(score * 2, 110);
 
-  cloudTimer -= dt;
+  // Obstáculos solo durante el modo obstáculos.
+  if (!specialCycleStarted || specialMode === "obstacles") {
+    spawnTimer -= dt;
 
-  if (cloudTimer <= 0) {
-    spawnCloud();
+    if (spawnTimer <= 0) {
+      spawnObstacle();
 
-    // Al avanzar aparecen más nubes.
-    cloudTimer =
-      Math.max(1.4, 3.2 - score * 0.025);
+      // Más separación para que siempre haya tiempo de reaccionar.
+      spawnTimer = Math.max(1.55, 2.15 - Math.min(score, 50) * 0.005);
+    }
+
+    for (const obstacle of obstacles) {
+      obstacle.x -= obstacleSpeed * dt;
+
+      if (
+        !obstacle.passed &&
+        obstacle.x + obstacle.width < cat.x
+      ) {
+        obstacle.passed = true;
+        score++;
+
+        scoreElement.textContent = score;
+      }
+    }
+
+    obstacles = obstacles.filter(o => o.x + o.width > -50);
+  } else {
+    // En modo nubes no existen obstáculos.
+    obstacles = [];
   }
 
-  for (const cloud of clouds) {
-    cloud.x -= cloud.speed * dt;
-  }
+  // Las nubes aparecen durante el modo nube.
+  if (specialCycleStarted && specialMode === "clouds") {
+    cloudTimer -= dt;
 
-  clouds = clouds.filter(c => c.x + c.width > -100);
+    if (cloudTimer <= 0) {
+      spawnCloud();
+
+      cloudTimer = 1.8;
+    }
+
+    for (const cloud of clouds) {
+      cloud.x -= cloud.speed * dt;
+    }
+
+    clouds = clouds.filter(c => c.x + c.width > -100);
+  } else if (!specialCycleStarted) {
+    // Antes de los 20 puntos no aparecen nubes.
+    clouds = [];
+  } else {
+    clouds = [];
+  }
 
   checkCollisions();
 }
@@ -350,36 +422,51 @@ function checkCollisions() {
     return;
   }
 
+  // Hitbox compacta alrededor del cuerpo real de la gata.
+  // Se excluyen cola, bigotes y puntas de orejas para evitar
+  // colisiones que visualmente parecen injustas.
   const catBox = {
-    x: cat.x - cat.width / 2 + 8,
-    y: cat.y - cat.height / 2 + 6,
-    width: cat.width - 16,
-    height: cat.height - 12
+    x: cat.x - 24,
+    y: cat.y - 19,
+    width: 48,
+    height: 38
   };
 
   // Obstáculos.
   for (const obstacle of obstacles) {
 
+    const obstacleMargin = 5;
+
     const topRect = {
-      x: obstacle.x,
+      x: obstacle.x + obstacleMargin,
       y: 0,
-      width: obstacle.width,
-      height: obstacle.topHeight
+      width: obstacle.width - obstacleMargin * 2,
+      height: obstacle.topHeight - obstacleMargin
     };
 
     const bottomY =
       obstacle.topHeight + obstacle.gap;
 
-    const bottomRect = {
-      x: obstacle.x,
+    // Hitboxes ajustadas a las partes realmente visibles.
+    // El árbol inferior debe bloquear desde su copa hasta el suelo.
+    const treeRect = {
+      x: obstacle.x + 5,
       y: bottomY,
-      width: obstacle.width,
+      width: obstacle.width - 10,
       height: H - bottomY
     };
 
+    // El rascador superior ocupa toda la anchura del obstáculo.
+    const scratcherRect = {
+      x: obstacle.x + obstacleMargin,
+      y: 0,
+      width: obstacle.width - obstacleMargin * 2,
+      height: obstacle.topHeight
+    };
+
     if (
-      rectsOverlap(catBox, topRect) ||
-      rectsOverlap(catBox, bottomRect)
+      rectsOverlap(catBox, scratcherRect) ||
+      rectsOverlap(catBox, treeRect)
     ) {
       gameOver();
       return;
@@ -521,10 +608,24 @@ function drawBuildings() {
         wy += gapY
       ) {
 
-        const lit =
-          Math.random() > 0.35;
+        // Patrón de ventana generado una sola vez por edificio.
+        const col = Math.round((wx - (b.x + 10)) / gapX);
+        const row = Math.round((wy - (y + 15)) / gapY);
+        const key = col + ":" + row;
 
-        ctx.fillStyle = lit
+        if (b.windowPattern[key] === undefined) {
+          const seed =
+            Math.sin(
+              b.windowSeed +
+              col * 17 +
+              row * 31
+            ) * 43758.5453;
+
+          b.windowPattern[key] =
+            (seed - Math.floor(seed)) > 0.35;
+        }
+
+        ctx.fillStyle = b.windowPattern[key]
           ? "#fcefa6"
           : "#273b48";
 
@@ -671,7 +772,7 @@ function drawBottomObstacle(obstacle) {
 
     ctx.arc(
       obstacle.x + 10 + i * 28,
-      ground - 15 - Math.random() * 25,
+      ground - 25 - [0, 8, 3, 10][i],
       25,
       0,
       Math.PI * 2
@@ -785,6 +886,9 @@ function drawCat() {
   );
 
   ctx.rotate(cat.rotation);
+
+  // La gata mira hacia la izquierda.
+  ctx.scale(-1, 1);
 
   // Cola.
   ctx.strokeStyle = "#7c7c7c";
