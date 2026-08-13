@@ -138,11 +138,21 @@ let lastTime = 0;
 let spawnTimer = 0;
 let cloudTimer = 0;
 
-// Desde 20 puntos se alternan indefinidamente:
-// 30 s de nubes -> 30 s de obstáculos -> 30 s de nubes...
+/*
+  DESDE 20 PUNTOS:
+
+  30 segundos de nubes
+  30 segundos de obstáculos
+  30 segundos de nubes
+  30 segundos de obstáculos
+  ...
+
+  El ciclo continúa indefinidamente.
+*/
 let specialCycleStarted = false;
 let specialMode = "obstacles";
 let specialModeTimer = 0;
+
 const SPECIAL_START_SCORE = 20;
 const SPECIAL_DURATION = 30;
 
@@ -162,8 +172,17 @@ let obstacles = [];
 let clouds = [];
 let buildings = [];
 
+
+/* =========================
+   RESOLUCIÓN
+========================= */
+
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    2
+  );
 
   W = window.innerWidth;
   H = window.innerHeight;
@@ -174,46 +193,92 @@ function resize() {
   canvas.style.width = W + "px";
   canvas.style.height = H + "px";
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(
+    dpr,
+    0,
+    0,
+    dpr,
+    0,
+    0
+  );
 
   cat.x = W * 0.23;
 
   createBuildings();
 }
 
-window.addEventListener("resize", resize);
+window.addEventListener(
+  "resize",
+  resize
+);
+
+
+/* =========================
+   EDIFICIOS
+========================= */
 
 function createBuildings() {
+
   buildings = [];
 
   let x = 0;
 
   while (x < W + 200) {
-    const width = 55 + Math.random() * 90;
-    const height = 130 + Math.random() * (H * 0.32);
+
+    const width =
+      55 + Math.random() * 90;
+
+    const height =
+      130 + Math.random() * (H * 0.32);
 
     buildings.push({
+
       x,
+
       width,
+
       height,
+
       color: [
         "#78909c",
         "#607d8b",
         "#546e7a",
         "#90a4ae",
         "#455a64"
-      ][Math.floor(Math.random() * 5)],
-      windowSeed: Math.floor(Math.random() * 1000000),
-      windowPattern: []
+      ][
+        Math.floor(
+          Math.random() * 5
+        )
+      ],
+
+      /*
+        La semilla y el patrón se crean
+        solamente una vez.
+      */
+      windowSeed:
+        Math.floor(
+          Math.random() * 1000000
+        ),
+
+      windowPattern: {}
+
     });
 
     x += width + 8;
   }
 }
 
+
+/* =========================
+   REINICIAR
+========================= */
+
 function resetGame() {
+
   score = 0;
-  scoreElement.textContent = score;
+
+  scoreElement.textContent =
+    score;
 
   cat.x = W * 0.23;
   cat.y = H * 0.45;
@@ -232,437 +297,1048 @@ function resetGame() {
 
   gameRunning = true;
 
-  message.classList.add("hidden");
+  message.classList.add(
+    "hidden"
+  );
 
-  lastTime = performance.now();
+  lastTime =
+    performance.now();
 }
+
+
+/* =========================
+   SALTO
+========================= */
 
 function jump() {
-  if (!gameRunning) return;
 
-  cat.velocity = jumpForce;
+  if (!gameRunning)
+    return;
+
+  cat.velocity =
+    jumpForce;
 }
 
+
 function startGame() {
+
   resetGame();
+
   jump();
 }
 
-startButton.addEventListener("click", startGame);
 
-canvas.addEventListener("pointerdown", () => {
-  if (gameRunning) {
-    jump();
-  }
-});
+startButton.addEventListener(
+  "click",
+  startGame
+);
 
-window.addEventListener("keydown", e => {
-  if (e.code === "Space" || e.code === "ArrowUp") {
-    e.preventDefault();
 
-    if (!gameRunning) {
-      startGame();
-    } else {
+canvas.addEventListener(
+  "pointerdown",
+  () => {
+
+    if (gameRunning) {
       jump();
     }
+
   }
-});
+);
+
+
+window.addEventListener(
+  "keydown",
+  e => {
+
+    if (
+      e.code === "Space" ||
+      e.code === "ArrowUp"
+    ) {
+
+      e.preventDefault();
+
+      if (!gameRunning) {
+        startGame();
+      } else {
+        jump();
+      }
+
+    }
+
+  }
+);
+
+
+/* =========================
+   OBSTÁCULOS
+========================= */
 
 function spawnObstacle() {
-  // Mantener un hueco jugable y evitar que los obstáculos aparezcan
-  // demasiado juntos o con una abertura excesivamente difícil.
-  const gap = Math.max(185, Math.min(230, H * 0.29));
+
+  /*
+    Hueco suficientemente grande.
+    No se hace cada vez más difícil
+    de forma exagerada.
+  */
+
+  const gap =
+    Math.max(
+      185,
+      Math.min(
+        230,
+        H * 0.29
+      )
+    );
 
   const minTop = 95;
-  const maxTop = Math.max(minTop + 20, H - gap - 125);
+
+  const maxTop =
+    Math.max(
+      minTop + 20,
+      H - gap - 125
+    );
 
   const topHeight =
-    minTop + Math.random() * (maxTop - minTop);
+    minTop +
+    Math.random() *
+    (maxTop - minTop);
 
   const lastObstacle =
-    obstacles.length ? obstacles[obstacles.length - 1] : null;
+    obstacles.length
+      ? obstacles[
+          obstacles.length - 1
+        ]
+      : null;
+
+  /*
+    Distancia mínima entre obstáculos.
+    Evita que dos obstáculos queden
+    demasiado cerca.
+  */
 
   const minDistance = 300;
 
-  const startX = lastObstacle
-    ? Math.max(W + 100, lastObstacle.x + lastObstacle.width + minDistance)
-    : W + 100;
+  const startX =
+    lastObstacle
+      ? Math.max(
+          W + 100,
+          lastObstacle.x +
+          lastObstacle.width +
+          minDistance
+        )
+      : W + 100;
 
   obstacles.push({
+
     x: startX,
+
     width: 100,
+
     topHeight,
+
     gap,
+
     passed: false
+
   });
 }
+
+
+/* =========================
+   NUBES
+========================= */
 
 function spawnCloud() {
-  const size = 35 + Math.random() * 35;
+
+  const size =
+    35 +
+    Math.random() * 35;
 
   clouds.push({
+
     x: W + size,
-    y: 90 + Math.random() * (H - 250),
-    width: size * 1.8,
-    height: size,
-    speed: 150 + Math.random() * 80
+
+    y:
+      90 +
+      Math.random() *
+      Math.max(
+        50,
+        H - 250
+      ),
+
+    width:
+      size * 1.8,
+
+    height:
+      size,
+
+    speed:
+      150 +
+      Math.random() * 80
+
   });
 }
 
+
+/* =========================
+   ACTUALIZACIÓN
+========================= */
+
 function update(dt) {
-  cat.velocity += gravity * dt;
-  cat.y += cat.velocity * dt;
 
-  cat.rotation = Math.max(
-    -0.45,
-    Math.min(0.9, cat.velocity / 700)
-  );
+  /*
+    FÍSICA DE LA GATA
+  */
 
-  // A partir de 20 puntos, alternamos 30 segundos de nubes
-  // y 30 segundos de obstáculos, indefinidamente.
-  if (!specialCycleStarted && score >= SPECIAL_START_SCORE) {
+  cat.velocity +=
+    gravity * dt;
+
+  cat.y +=
+    cat.velocity * dt;
+
+  cat.rotation =
+    Math.max(
+      -0.45,
+      Math.min(
+        0.9,
+        cat.velocity / 700
+      )
+    );
+
+
+  /*
+    INICIO DEL CICLO ESPECIAL
+  */
+
+  if (
+    !specialCycleStarted &&
+    score >= SPECIAL_START_SCORE
+  ) {
+
     specialCycleStarted = true;
+
+    /*
+      Al llegar a 20 puntos
+      comienzan las nubes.
+    */
+
     specialMode = "clouds";
-    specialModeTimer = SPECIAL_DURATION;
+
+    specialModeTimer =
+      SPECIAL_DURATION;
 
     obstacles = [];
+
     spawnTimer = Infinity;
+
     cloudTimer = 0;
   }
 
+
+  /*
+    CONTADOR DEL CICLO
+  */
+
   if (specialCycleStarted) {
+
     specialModeTimer -= dt;
 
-    if (specialModeTimer <= 0) {
+    if (
+      specialModeTimer <= 0
+    ) {
+
       specialMode =
         specialMode === "clouds"
           ? "obstacles"
           : "clouds";
 
-      specialModeTimer = SPECIAL_DURATION;
+      specialModeTimer =
+        SPECIAL_DURATION;
 
-      if (specialMode === "clouds") {
+
+      if (
+        specialMode === "clouds"
+      ) {
+
+        /*
+          Desaparecen todos los obstáculos.
+        */
+
         obstacles = [];
+
         spawnTimer = Infinity;
+
         cloudTimer = 0;
+
       } else {
+
+        /*
+          Desaparecen las nubes.
+        */
+
         clouds = [];
+
         spawnTimer = 0;
+
         cloudTimer = Infinity;
+
       }
+
     }
+
   }
 
-  const obstacleSpeed = 280 + Math.min(score * 2, 110);
 
-  // Obstáculos solo durante el modo obstáculos.
-  if (!specialCycleStarted || specialMode === "obstacles") {
+  /*
+    VELOCIDAD
+  */
+
+  const obstacleSpeed =
+    280 +
+    Math.min(
+      score * 2,
+      110
+    );
+
+
+  /*
+    OBSTÁCULOS
+  */
+
+  if (
+    !specialCycleStarted ||
+    specialMode === "obstacles"
+  ) {
+
     spawnTimer -= dt;
 
-    if (spawnTimer <= 0) {
+    if (
+      spawnTimer <= 0
+    ) {
+
       spawnObstacle();
 
-      // Más separación para que siempre haya tiempo de reaccionar.
-      spawnTimer = Math.max(1.55, 2.15 - Math.min(score, 50) * 0.005);
+      /*
+        Mucho espacio entre obstáculos.
+      */
+
+      spawnTimer =
+        Math.max(
+          1.55,
+          2.15 -
+          Math.min(
+            score,
+            50
+          ) * 0.005
+        );
+
     }
 
-    for (const obstacle of obstacles) {
-      obstacle.x -= obstacleSpeed * dt;
+
+    for (
+      const obstacle of obstacles
+    ) {
+
+      obstacle.x -=
+        obstacleSpeed * dt;
+
+
+      /*
+        PUNTUACIÓN
+      */
 
       if (
         !obstacle.passed &&
-        obstacle.x + obstacle.width < cat.x
+        obstacle.x +
+        obstacle.width <
+        cat.x
       ) {
-        obstacle.passed = true;
+
+        obstacle.passed =
+          true;
+
         score++;
 
-        scoreElement.textContent = score;
+        scoreElement.textContent =
+          score;
+
       }
+
     }
 
-    obstacles = obstacles.filter(o => o.x + o.width > -50);
+
+    obstacles =
+      obstacles.filter(
+        obstacle =>
+          obstacle.x +
+          obstacle.width >
+          -50
+      );
+
   } else {
-    // En modo nubes no existen obstáculos.
+
+    /*
+      En las nubes NO existen
+      obstáculos.
+    */
+
     obstacles = [];
+
   }
 
-  // Las nubes aparecen durante el modo nube.
-  if (specialCycleStarted && specialMode === "clouds") {
+
+  /*
+    NUBES
+  */
+
+  if (
+    specialCycleStarted &&
+    specialMode === "clouds"
+  ) {
+
     cloudTimer -= dt;
 
-    if (cloudTimer <= 0) {
+    if (
+      cloudTimer <= 0
+    ) {
+
       spawnCloud();
 
       cloudTimer = 1.8;
+
     }
 
-    for (const cloud of clouds) {
-      cloud.x -= cloud.speed * dt;
+
+    for (
+      const cloud of clouds
+    ) {
+
+      cloud.x -=
+        cloud.speed * dt;
+
     }
 
-    clouds = clouds.filter(c => c.x + c.width > -100);
-  } else if (!specialCycleStarted) {
-    // Antes de los 20 puntos no aparecen nubes.
-    clouds = [];
+
+    clouds =
+      clouds.filter(
+        cloud =>
+          cloud.x +
+          cloud.width >
+          -100
+      );
+
   } else {
+
     clouds = [];
+
   }
+
 
   checkCollisions();
 }
 
+
+/* =========================
+   COLISIONES
+========================= */
+
 function checkCollisions() {
 
-  // Suelo y cielo.
+  /*
+    CIELO / SUELO
+  */
+
   if (
     cat.y < 0 ||
-    cat.y + cat.height > H
+    cat.y +
+    cat.height >
+    H
   ) {
+
     gameOver();
+
     return;
   }
 
-  // Hitbox compacta alrededor del cuerpo real de la gata.
-  // Se excluyen cola, bigotes y puntas de orejas para evitar
-  // colisiones que visualmente parecen injustas.
+
+  /*
+    HITBOX DE LA GATA
+
+    Más pequeña que el sprite para
+    que bigotes, orejas y cola no
+    provoquen choques injustos.
+  */
+
   const catBox = {
-    x: cat.x - 24,
-    y: cat.y - 19,
-    width: 48,
-    height: 38
+
+    x:
+      cat.x - 24,
+
+    y:
+      cat.y - 19,
+
+    width:
+      48,
+
+    height:
+      38
+
   };
 
-  // Obstáculos.
-  for (const obstacle of obstacles) {
 
-    const obstacleMargin = 5;
+  /*
+    OBSTÁCULOS
+  */
 
-    const topRect = {
-      x: obstacle.x + obstacleMargin,
+  for (
+    const obstacle of obstacles
+  ) {
+
+    /*
+      Rascador superior.
+    */
+
+    const scratcherRect = {
+
+      x:
+        obstacle.x + 5,
+
       y: 0,
-      width: obstacle.width - obstacleMargin * 2,
-      height: obstacle.topHeight - obstacleMargin
+
+      width:
+        obstacle.width - 10,
+
+      height:
+        obstacle.topHeight - 5
+
     };
+
+
+    /*
+      Árbol inferior.
+
+      Su hitbox cubre realmente
+      la zona donde está dibujado.
+    */
 
     const bottomY =
-      obstacle.topHeight + obstacle.gap;
+      obstacle.topHeight +
+      obstacle.gap;
 
-    // Hitboxes ajustadas a las partes realmente visibles.
-    // El árbol inferior debe bloquear desde su copa hasta el suelo.
     const treeRect = {
-      x: obstacle.x + 5,
-      y: bottomY,
-      width: obstacle.width - 10,
-      height: H - bottomY
+
+      x:
+        obstacle.x + 5,
+
+      y:
+        bottomY,
+
+      width:
+        obstacle.width - 10,
+
+      height:
+        H - bottomY
+
     };
 
-    // El rascador superior ocupa toda la anchura del obstáculo.
-    const scratcherRect = {
-      x: obstacle.x + obstacleMargin,
-      y: 0,
-      width: obstacle.width - obstacleMargin * 2,
-      height: obstacle.topHeight
-    };
 
     if (
-      rectsOverlap(catBox, scratcherRect) ||
-      rectsOverlap(catBox, treeRect)
+      rectsOverlap(
+        catBox,
+        scratcherRect
+      ) ||
+
+      rectsOverlap(
+        catBox,
+        treeRect
+      )
     ) {
+
       gameOver();
+
       return;
     }
+
   }
 
-  // Nubes.
-  for (const cloud of clouds) {
+
+  /*
+    NUBES
+  */
+
+  for (
+    const cloud of clouds
+  ) {
+
     const cloudBox = {
-      x: cloud.x + 5,
-      y: cloud.y + 5,
-      width: cloud.width - 10,
-      height: cloud.height - 5
+
+      x:
+        cloud.x + 5,
+
+      y:
+        cloud.y + 5,
+
+      width:
+        cloud.width - 10,
+
+      height:
+        cloud.height - 5
+
     };
 
-    if (rectsOverlap(catBox, cloudBox)) {
+
+    if (
+      rectsOverlap(
+        catBox,
+        cloudBox
+      )
+    ) {
+
       gameOver();
+
       return;
     }
+
   }
+
 }
 
+
+/* =========================
+   COLISIÓN RECTÁNGULOS
+========================= */
+
 function rectsOverlap(a, b) {
+
   return (
-    a.x < b.x + b.width &&
-    a.x + a.width > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
+
+    a.x <
+      b.x + b.width &&
+
+    a.x + a.width >
+      b.x &&
+
+    a.y <
+      b.y + b.height &&
+
+    a.y + a.height >
+      b.y
+
   );
 }
 
+
+/* =========================
+   GAME OVER
+========================= */
+
 function gameOver() {
-  if (!gameRunning) return;
+
+  if (!gameRunning)
+    return;
 
   gameRunning = false;
 
-  if (score > bestScore) {
+
+  if (
+    score > bestScore
+  ) {
+
     bestScore = score;
+
     localStorage.setItem(
       "flappyCatBest",
       bestScore
     );
+
   }
 
+
   message.innerHTML = `
+
     <div class="panel">
-      <div style="font-size:70px">🐱</div>
-      <h1>¡Miau! 💥</h1>
-      <p>Puntuación: <strong>${score}</strong></p>
-      <p>Récord: <strong>${bestScore}</strong></p>
-      <button id="restartButton">JUGAR DE NUEVO</button>
+
+      <div
+        style="font-size:70px"
+      >
+        🐱
+      </div>
+
+      <h1>
+        ¡Miau! 💥
+      </h1>
+
+      <p>
+        Puntuación:
+        <strong>
+          ${score}
+        </strong>
+      </p>
+
+      <p>
+        Récord:
+        <strong>
+          ${bestScore}
+        </strong>
+      </p>
+
+      <button
+        id="restartButton"
+      >
+        JUGAR DE NUEVO
+      </button>
+
     </div>
+
   `;
 
-  message.classList.remove("hidden");
+
+  message.classList.remove(
+    "hidden"
+  );
+
 
   document
-    .getElementById("restartButton")
-    .addEventListener("click", startGame);
+    .getElementById(
+      "restartButton"
+    )
+    .addEventListener(
+      "click",
+      startGame
+    );
 }
 
+
 /* =========================
-   DIBUJO DEL ESCENARIO
+   ESCENARIO
 ========================= */
 
 function drawSky() {
-  const gradient = ctx.createLinearGradient(0, 0, 0, H);
 
-  gradient.addColorStop(0, "#4db8ed");
-  gradient.addColorStop(0.55, "#87d5f5");
-  gradient.addColorStop(1, "#c8efff");
+  const gradient =
+    ctx.createLinearGradient(
+      0,
+      0,
+      0,
+      H
+    );
 
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, W, H);
-}
-
-function drawSun() {
-  const x = W - 120;
-  const y = 100;
-
-  const glow = ctx.createRadialGradient(
-    x, y, 20,
-    x, y, 100
+  gradient.addColorStop(
+    0,
+    "#4db8ed"
   );
 
-  glow.addColorStop(0, "rgba(255,240,130,.9)");
-  glow.addColorStop(1, "rgba(255,240,130,0)");
+  gradient.addColorStop(
+    0.55,
+    "#87d5f5"
+  );
 
-  ctx.fillStyle = glow;
+  gradient.addColorStop(
+    1,
+    "#c8efff"
+  );
+
+  ctx.fillStyle =
+    gradient;
+
+  ctx.fillRect(
+    0,
+    0,
+    W,
+    H
+  );
+}
+
+
+/* =========================
+   SOL
+========================= */
+
+function drawSun() {
+
+  const x =
+    W - 120;
+
+  const y = 100;
+
+
+  const glow =
+    ctx.createRadialGradient(
+      x,
+      y,
+      20,
+      x,
+      y,
+      100
+    );
+
+  glow.addColorStop(
+    0,
+    "rgba(255,240,130,.9)"
+  );
+
+  glow.addColorStop(
+    1,
+    "rgba(255,240,130,0)"
+  );
+
+
+  ctx.fillStyle =
+    glow;
+
   ctx.beginPath();
-  ctx.arc(x, y, 100, 0, Math.PI * 2);
+
+  ctx.arc(
+    x,
+    y,
+    100,
+    0,
+    Math.PI * 2
+  );
+
   ctx.fill();
 
-  ctx.fillStyle = "#ffe47a";
+
+  ctx.fillStyle =
+    "#ffe47a";
 
   ctx.beginPath();
-  ctx.arc(x, y, 42, 0, Math.PI * 2);
+
+  ctx.arc(
+    x,
+    y,
+    42,
+    0,
+    Math.PI * 2
+  );
+
   ctx.fill();
 }
+
+
+/* =========================
+   EDIFICIOS
+========================= */
 
 function drawBuildings() {
 
-  const groundY = H - 65;
+  const groundY =
+    H - 65;
 
-  for (const b of buildings) {
 
-    const y = groundY - b.height;
+  for (
+    const b of buildings
+  ) {
 
-    ctx.fillStyle = b.color;
+    /*
+      Redondear las posiciones
+      también evita vibración visual.
+    */
+
+    const buildingX =
+      Math.round(b.x);
+
+    const buildingY =
+      Math.round(
+        groundY - b.height
+      );
+
+
+    /*
+      EDIFICIO
+    */
+
+    ctx.fillStyle =
+      b.color;
+
     ctx.fillRect(
-      b.x,
-      y,
-      b.width,
-      b.height
+      buildingX,
+      buildingY,
+      Math.round(b.width),
+      Math.round(b.height)
     );
 
-    // Techo.
-    ctx.fillStyle = "rgba(255,255,255,.15)";
+
+    /*
+      TECHO
+    */
+
+    ctx.fillStyle =
+      "rgba(255,255,255,.15)";
+
     ctx.fillRect(
-      b.x + b.width * .25,
-      y - 8,
-      b.width * .5,
+      buildingX +
+        Math.round(
+          b.width * .25
+        ),
+
+      buildingY - 8,
+
+      Math.round(
+        b.width * .5
+      ),
+
       8
     );
 
-    // Ventanas.
+
+    /*
+      VENTANAS
+    */
+
     const windowSize = 8;
     const gapX = 18;
     const gapY = 23;
 
+
     for (
-      let wx = b.x + 10;
-      wx < b.x + b.width - 10;
+      let wx =
+        b.x + 10;
+
+      wx <
+        b.x +
+        b.width -
+        10;
+
       wx += gapX
     ) {
+
       for (
-        let wy = y + 15;
-        wy < groundY - 10;
+        let wy =
+          buildingY + 15;
+
+        wy <
+          groundY - 10;
+
         wy += gapY
       ) {
 
-        // Patrón de ventana generado una sola vez por edificio.
-        const col = Math.round((wx - (b.x + 10)) / gapX);
-        const row = Math.round((wy - (y + 15)) / gapY);
-        const key = col + ":" + row;
+        const col =
+          Math.round(
+            (wx -
+              (b.x + 10)) /
+            gapX
+          );
 
-        if (b.windowPattern[key] === undefined) {
+        const row =
+          Math.round(
+            (wy -
+              (buildingY + 15)) /
+            gapY
+          );
+
+        const key =
+          col + ":" + row;
+
+
+        /*
+          Cada ventana decide su color
+          UNA SOLA VEZ.
+        */
+
+        if (
+          b.windowPattern[key] ===
+          undefined
+        ) {
+
           const seed =
             Math.sin(
               b.windowSeed +
               col * 17 +
               row * 31
-            ) * 43758.5453;
+            ) *
+            43758.5453;
+
 
           b.windowPattern[key] =
-            (seed - Math.floor(seed)) > 0.35;
+            (
+              seed -
+              Math.floor(seed)
+            ) > 0.35;
+
         }
 
-        ctx.fillStyle = b.windowPattern[key]
-          ? "#fcefa6"
-          : "#273b48";
+
+        ctx.fillStyle =
+          b.windowPattern[key]
+            ? "#fcefa6"
+            : "#273b48";
+
 
         ctx.fillRect(
-          wx,
-          wy,
+          Math.round(wx),
+          Math.round(wy),
           windowSize,
           windowSize + 5
         );
+
       }
+
     }
+
   }
 
-  // Suelo de la ciudad.
-  ctx.fillStyle = "#37474f";
-  ctx.fillRect(0, groundY, W, 65);
 
-  // Línea de calle.
-  ctx.fillStyle = "#ffd54f";
+  /*
+    SUELO
+  */
 
-  for (let x = 0; x < W; x += 70) {
-    ctx.fillRect(x, groundY + 29, 35, 5);
+  ctx.fillStyle =
+    "#37474f";
+
+  ctx.fillRect(
+    0,
+    groundY,
+    W,
+    65
+  );
+
+
+  /*
+    LÍNEA DE CALLE
+  */
+
+  ctx.fillStyle =
+    "#ffd54f";
+
+  for (
+    let x = 0;
+    x < W;
+    x += 70
+  ) {
+
+    ctx.fillRect(
+      x,
+      groundY + 29,
+      35,
+      5
+    );
+
   }
+
 }
+
+
+/* =========================
+   NUBE
+========================= */
 
 function drawCloud(cloud) {
 
   ctx.save();
 
-  ctx.fillStyle = "rgba(255,255,255,.88)";
+  ctx.fillStyle =
+    "rgba(255,255,255,.88)";
+
 
   const x = cloud.x;
   const y = cloud.y;
   const w = cloud.width;
   const h = cloud.height;
 
+
   ctx.beginPath();
+
 
   ctx.arc(
     x + w * .25,
@@ -672,6 +1348,7 @@ function drawCloud(cloud) {
     Math.PI * 2
   );
 
+
   ctx.arc(
     x + w * .5,
     y + h * .38,
@@ -679,6 +1356,7 @@ function drawCloud(cloud) {
     0,
     Math.PI * 2
   );
+
 
   ctx.arc(
     x + w * .75,
@@ -688,86 +1366,298 @@ function drawCloud(cloud) {
     Math.PI * 2
   );
 
+
   ctx.fill();
 
   ctx.restore();
 }
 
+
 /* =========================
-   ÁRBOLES
+   ÁRBOL
 ========================= */
 
-function drawTree(x, groundY) {
-  ctx.fillStyle = "#795548";
-  ctx.fillRect(x + 35, groundY - 90, 30, 90);
+function drawTree(
+  x,
+  groundY
+) {
 
-  ctx.strokeStyle = "#5d4037";
+  /*
+    MUY IMPORTANTE:
+
+    Redondeamos la posición del árbol.
+    Esto evita que el árbol quede entre
+    píxeles y que el antialiasing haga
+    parecer que cambia de color.
+  */
+
+  x =
+    Math.round(x);
+
+  groundY =
+    Math.round(groundY);
+
+
+  /*
+    TRONCO
+  */
+
+  ctx.fillStyle =
+    "#795548";
+
+  ctx.fillRect(
+    x + 35,
+    groundY - 90,
+    30,
+    90
+  );
+
+
+  /*
+    RAMAS
+  */
+
+  ctx.strokeStyle =
+    "#5d4037";
+
   ctx.lineWidth = 13;
-  ctx.lineCap = "round";
+
+  ctx.lineCap =
+    "round";
+
+
   ctx.beginPath();
-  ctx.moveTo(x + 50, groundY - 55);
-  ctx.lineTo(x + 20, groundY - 105);
-  ctx.moveTo(x + 52, groundY - 45);
-  ctx.lineTo(x + 82, groundY - 100);
+
+
+  ctx.moveTo(
+    x + 50,
+    groundY - 55
+  );
+
+
+  ctx.lineTo(
+    x + 20,
+    groundY - 105
+  );
+
+
+  ctx.moveTo(
+    x + 52,
+    groundY - 45
+  );
+
+
+  ctx.lineTo(
+    x + 82,
+    groundY - 100
+  );
+
+
   ctx.stroke();
 
+
+  /*
+    COPA
+
+    TODOS LOS COLORES ESTÁN
+    ESCRITOS FIJAMENTE.
+
+    NO HAY Math.random().
+  */
+
   const leaves = [
-    [25, -125, 38, "#2e7d32"],
-    [65, -130, 42, "#388e3c"],
-    [50, -160, 40, "#43a047"],
-    [90, -110, 35, "#1b5e20"],
-    [10, -100, 32, "#2e7d32"]
+
+    [
+      25,
+      -125,
+      38,
+      "#2e7d32"
+    ],
+
+    [
+      65,
+      -130,
+      42,
+      "#2e7d32"
+    ],
+
+    [
+      50,
+      -160,
+      40,
+      "#2e7d32"
+    ],
+
+    [
+      90,
+      -110,
+      35,
+      "#2e7d32"
+    ],
+
+    [
+      10,
+      -100,
+      32,
+      "#2e7d32"
+    ]
+
   ];
 
-  for (const [dx, dy, r, color] of leaves) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x + dx, groundY + dy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
 
-function drawBottomObstacle(obstacle) {
+  for (
+    const [
+      dx,
+      dy,
+      r,
+      color
+    ]
+    of leaves
+  ) {
 
-  const ground = H;
-  const top = obstacle.topHeight + obstacle.gap;
+    ctx.fillStyle =
+      color;
 
-  // Zona inferior.
-  const treeBase = ground;
-
-  const treeX = obstacle.x + obstacle.width / 2 - 50;
-
-  drawTree(treeX, treeBase);
-
-  // Varios arbustos para llenar el obstáculo.
-  ctx.fillStyle = "#236b2b";
-
-  for (let i = 0; i < 4; i++) {
 
     ctx.beginPath();
+
 
     ctx.arc(
-      obstacle.x + 10 + i * 28,
-      ground - 25 - [0, 8, 3, 10][i],
-      25,
+
+      Math.round(
+        x + dx
+      ),
+
+      Math.round(
+        groundY + dy
+      ),
+
+      r,
+
       0,
+
       Math.PI * 2
+
     );
 
+
     ctx.fill();
+
   }
+
 }
 
+
 /* =========================
-   RASCADOR PARA GATOS
+   OBSTÁCULO INFERIOR
 ========================= */
 
-function drawScratcher(x, bottomY) {
+function drawBottomObstacle(
+  obstacle
+) {
 
-  const width = 100;
+  /*
+    Redondeamos la posición.
+  */
 
-  // Poste.
-  ctx.fillStyle = "#c79263";
+  const treeX =
+    Math.round(
+      obstacle.x +
+      obstacle.width / 2 -
+      50
+    );
+
+
+  const treeBase =
+    Math.round(H);
+
+
+  drawTree(
+    treeX,
+    treeBase
+  );
+
+
+  /*
+    ARBUSTOS
+
+    También tienen posiciones
+    completamente fijas.
+  */
+
+  ctx.fillStyle =
+    "#236b2b";
+
+
+  const bushHeights =
+    [0, 8, 3, 10];
+
+
+  for (
+    let i = 0;
+    i < 4;
+    i++
+  ) {
+
+    ctx.beginPath();
+
+
+    ctx.arc(
+
+      Math.round(
+        obstacle.x +
+        10 +
+        i * 28
+      ),
+
+      Math.round(
+        H -
+        25 -
+        bushHeights[i]
+      ),
+
+      25,
+
+      0,
+
+      Math.PI * 2
+
+    );
+
+
+    ctx.fill();
+
+  }
+
+}
+
+
+/* =========================
+   RASCADOR
+========================= */
+
+function drawScratcher(
+  x,
+  bottomY
+) {
+
+  /*
+    También redondeamos el rascador.
+  */
+
+  x =
+    Math.round(x);
+
+  bottomY =
+    Math.round(bottomY);
+
+
+  /*
+    POSTE
+  */
+
+  ctx.fillStyle =
+    "#c79263";
 
   ctx.fillRect(
     x + 36,
@@ -776,8 +1666,13 @@ function drawScratcher(x, bottomY) {
     bottomY - 20
   );
 
-  // Tela enrollada.
-  ctx.fillStyle = "#e8a6c7";
+
+  /*
+    TELA
+  */
+
+  ctx.fillStyle =
+    "#e8a6c7";
 
   ctx.fillRect(
     x + 28,
@@ -786,22 +1681,46 @@ function drawScratcher(x, bottomY) {
     90
   );
 
-  // Líneas de tela.
-  ctx.strokeStyle = "#b96f9a";
+
+  /*
+    LÍNEAS
+  */
+
+  ctx.strokeStyle =
+    "#b96f9a";
+
   ctx.lineWidth = 4;
 
-  for (let y = 40; y < 120; y += 14) {
+
+  for (
+    let y = 40;
+    y < 120;
+    y += 14
+  ) {
 
     ctx.beginPath();
 
-    ctx.moveTo(x + 28, y);
-    ctx.lineTo(x + 72, y);
+    ctx.moveTo(
+      x + 28,
+      y
+    );
+
+    ctx.lineTo(
+      x + 72,
+      y
+    );
 
     ctx.stroke();
+
   }
 
-  // Plataforma.
-  ctx.fillStyle = "#8d6e63";
+
+  /*
+    PLATAFORMA
+  */
+
+  ctx.fillStyle =
+    "#8d6e63";
 
   ctx.fillRect(
     x + 12,
@@ -810,18 +1729,38 @@ function drawScratcher(x, bottomY) {
     20
   );
 
-  // Pelota colgante.
-  ctx.strokeStyle = "#795548";
+
+  /*
+    PELOTA
+  */
+
+  ctx.strokeStyle =
+    "#795548";
+
   ctx.lineWidth = 3;
 
+
   ctx.beginPath();
-  ctx.moveTo(x + 85, 65);
-  ctx.lineTo(x + 85, 105);
+
+  ctx.moveTo(
+    x + 85,
+    65
+  );
+
+  ctx.lineTo(
+    x + 85,
+    105
+  );
+
   ctx.stroke();
 
-  ctx.fillStyle = "#ffcc80";
+
+  ctx.fillStyle =
+    "#ffcc80";
+
 
   ctx.beginPath();
+
   ctx.arc(
     x + 85,
     115,
@@ -831,22 +1770,34 @@ function drawScratcher(x, bottomY) {
   );
 
   ctx.fill();
+
 }
+
+
+/* =========================
+   OBSTÁCULOS
+========================= */
 
 function drawObstacles() {
 
-  for (const obstacle of obstacles) {
+  for (
+    const obstacle of obstacles
+  ) {
 
-    // Rascador superior.
     drawScratcher(
       obstacle.x,
       obstacle.topHeight
     );
 
-    // Árbol inferior.
-    drawBottomObstacle(obstacle);
+
+    drawBottomObstacle(
+      obstacle
+    );
+
   }
+
 }
+
 
 /* =========================
    GATA
@@ -856,33 +1807,74 @@ function drawCat() {
 
   ctx.save();
 
+
   ctx.translate(
-    cat.x,
-    cat.y
+    Math.round(cat.x),
+    Math.round(cat.y)
   );
 
-  ctx.rotate(cat.rotation);
 
-  // La gata mira hacia la izquierda.
-  ctx.scale(-1, 1);
+  ctx.rotate(
+    cat.rotation
+  );
 
-  // Cola.
-  ctx.strokeStyle = "#7c7c7c";
+
+  /*
+    ESPEJO HORIZONTAL
+
+    Hace que la gata mire
+    hacia la IZQUIERDA.
+  */
+
+  ctx.scale(
+    -1,
+    1
+  );
+
+
+  /*
+    COLA
+  */
+
+  ctx.strokeStyle =
+    "#7c7c7c";
+
   ctx.lineWidth = 10;
-  ctx.lineCap = "round";
+
+  ctx.lineCap =
+    "round";
+
 
   ctx.beginPath();
-  ctx.moveTo(25, 8);
-  ctx.quadraticCurveTo(
-    55, -10,
-    45, -30
+
+
+  ctx.moveTo(
+    25,
+    8
   );
+
+
+  ctx.quadraticCurveTo(
+    55,
+    -10,
+    45,
+    -30
+  );
+
+
   ctx.stroke();
 
-  // Cuerpo.
-  ctx.fillStyle = "#d5d5d5";
+
+  /*
+    CUERPO
+  */
+
+  ctx.fillStyle =
+    "#d5d5d5";
+
 
   ctx.beginPath();
+
 
   ctx.ellipse(
     0,
@@ -894,12 +1886,20 @@ function drawCat() {
     Math.PI * 2
   );
 
+
   ctx.fill();
 
-  // Pecho blanco.
-  ctx.fillStyle = "#ffffff";
+
+  /*
+    PECHO
+  */
+
+  ctx.fillStyle =
+    "#ffffff";
+
 
   ctx.beginPath();
+
 
   ctx.ellipse(
     7,
@@ -911,12 +1911,20 @@ function drawCat() {
     Math.PI * 2
   );
 
+
   ctx.fill();
 
-  // Cabeza.
-  ctx.fillStyle = "#c9c9c9";
+
+  /*
+    CABEZA
+  */
+
+  ctx.fillStyle =
+    "#c9c9c9";
+
 
   ctx.beginPath();
+
 
   ctx.arc(
     -20,
@@ -926,49 +1934,128 @@ function drawCat() {
     Math.PI * 2
   );
 
+
   ctx.fill();
 
-  // Oreja izquierda.
+
+  /*
+    OREJA IZQUIERDA
+  */
+
   ctx.beginPath();
 
-  ctx.moveTo(-38, -28);
-  ctx.lineTo(-36, -54);
-  ctx.lineTo(-18, -36);
+
+  ctx.moveTo(
+    -38,
+    -28
+  );
+
+  ctx.lineTo(
+    -36,
+    -54
+  );
+
+  ctx.lineTo(
+    -18,
+    -36
+  );
+
+  ctx.closePath();
+
+
+  ctx.fill();
+
+
+  /*
+    OREJA DERECHA
+  */
+
+  ctx.beginPath();
+
+
+  ctx.moveTo(
+    -18,
+    -37
+  );
+
+  ctx.lineTo(
+    -4,
+    -55
+  );
+
+  ctx.lineTo(
+    2,
+    -27
+  );
+
+  ctx.closePath();
+
+
+  ctx.fill();
+
+
+  /*
+    INTERIOR DE OREJAS
+  */
+
+  ctx.fillStyle =
+    "#f1a9bd";
+
+
+  ctx.beginPath();
+
+  ctx.moveTo(
+    -34,
+    -34
+  );
+
+  ctx.lineTo(
+    -33,
+    -47
+  );
+
+  ctx.lineTo(
+    -24,
+    -36
+  );
+
   ctx.closePath();
 
   ctx.fill();
 
-  // Oreja derecha.
+
   ctx.beginPath();
 
-  ctx.moveTo(-18, -37);
-  ctx.lineTo(-4, -55);
-  ctx.lineTo(2, -27);
+  ctx.moveTo(
+    -14,
+    -37
+  );
+
+  ctx.lineTo(
+    -6,
+    -47
+  );
+
+  ctx.lineTo(
+    -4,
+    -33
+  );
+
   ctx.closePath();
 
   ctx.fill();
 
-  // Interior de orejas.
-  ctx.fillStyle = "#f1a9bd";
+
+  /*
+    MANCHA
+  */
+
+  ctx.fillStyle =
+    "#999999";
+
 
   ctx.beginPath();
-  ctx.moveTo(-34, -34);
-  ctx.lineTo(-33, -47);
-  ctx.lineTo(-24, -36);
-  ctx.closePath();
-  ctx.fill();
 
-  ctx.beginPath();
-  ctx.moveTo(-14, -37);
-  ctx.lineTo(-6, -47);
-  ctx.lineTo(-4, -33);
-  ctx.closePath();
-  ctx.fill();
-
-  // Mancha gris.
-  ctx.fillStyle = "#999999";
-
-  ctx.beginPath();
 
   ctx.ellipse(
     -20,
@@ -980,119 +2067,304 @@ function drawCat() {
     Math.PI * 2
   );
 
+
   ctx.fill();
 
-  // Ojos.
-  ctx.fillStyle = "#2f3e46";
 
-  ctx.beginPath();
-  ctx.arc(-28, -17, 4, 0, Math.PI * 2);
-  ctx.fill();
+  /*
+    OJOS
+  */
 
-  ctx.beginPath();
-  ctx.arc(-10, -17, 4, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle =
+    "#2f3e46";
 
-  // Nariz.
-  ctx.fillStyle = "#e989a8";
 
   ctx.beginPath();
 
-  ctx.moveTo(-21, -9);
-  ctx.lineTo(-16, -5);
-  ctx.lineTo(-26, -5);
+  ctx.arc(
+    -28,
+    -17,
+    4,
+    0,
+    Math.PI * 2
+  );
+
+  ctx.fill();
+
+
+  ctx.beginPath();
+
+  ctx.arc(
+    -10,
+    -17,
+    4,
+    0,
+    Math.PI * 2
+  );
+
+  ctx.fill();
+
+
+  /*
+    NARIZ
+  */
+
+  ctx.fillStyle =
+    "#e989a8";
+
+
+  ctx.beginPath();
+
+
+  ctx.moveTo(
+    -21,
+    -9
+  );
+
+  ctx.lineTo(
+    -16,
+    -5
+  );
+
+  ctx.lineTo(
+    -26,
+    -5
+  );
+
   ctx.closePath();
 
+
   ctx.fill();
 
-  // Boca.
-  ctx.strokeStyle = "#555";
+
+  /*
+    BOCA
+  */
+
+  ctx.strokeStyle =
+    "#555";
+
   ctx.lineWidth = 2;
 
+
   ctx.beginPath();
-  ctx.moveTo(-21, -5);
-  ctx.lineTo(-21, 1);
-  ctx.moveTo(-21, 1);
-  ctx.lineTo(-27, 4);
-  ctx.moveTo(-21, 1);
-  ctx.lineTo(-15, 4);
+
+
+  ctx.moveTo(
+    -21,
+    -5
+  );
+
+  ctx.lineTo(
+    -21,
+    1
+  );
+
+
+  ctx.moveTo(
+    -21,
+    1
+  );
+
+  ctx.lineTo(
+    -27,
+    4
+  );
+
+
+  ctx.moveTo(
+    -21,
+    1
+  );
+
+  ctx.lineTo(
+    -15,
+    4
+  );
+
+
   ctx.stroke();
 
-  // Bigotes.
-  ctx.strokeStyle = "#555";
+
+  /*
+    BIGOTES
+  */
+
+  ctx.strokeStyle =
+    "#555";
+
   ctx.lineWidth = 1;
 
-  for (let i = -1; i <= 1; i++) {
+
+  for (
+    let i = -1;
+    i <= 1;
+    i++
+  ) {
 
     ctx.beginPath();
-    ctx.moveTo(-27, -7 + i * 5);
-    ctx.lineTo(-48, -12 + i * 8);
+
+    ctx.moveTo(
+      -27,
+      -7 + i * 5
+    );
+
+    ctx.lineTo(
+      -48,
+      -12 + i * 8
+    );
+
     ctx.stroke();
 
+
     ctx.beginPath();
-    ctx.moveTo(-15, -7 + i * 5);
-    ctx.lineTo(5, -12 + i * 8);
+
+    ctx.moveTo(
+      -15,
+      -7 + i * 5
+    );
+
+    ctx.lineTo(
+      5,
+      -12 + i * 8
+    );
+
     ctx.stroke();
+
   }
 
-  // Patitas.
-  ctx.fillStyle = "#bdbdbd";
+
+  /*
+    PATITAS
+  */
+
+  ctx.fillStyle =
+    "#bdbdbd";
+
 
   ctx.beginPath();
-  ctx.ellipse(8, 22, 10, 6, 0, 0, Math.PI * 2);
+
+  ctx.ellipse(
+    8,
+    22,
+    10,
+    6,
+    0,
+    0,
+    Math.PI * 2
+  );
+
   ctx.fill();
 
+
   ctx.beginPath();
-  ctx.ellipse(-15, 23, 10, 6, 0, 0, Math.PI * 2);
+
+  ctx.ellipse(
+    -15,
+    23,
+    10,
+    6,
+    0,
+    0,
+    Math.PI * 2
+  );
+
   ctx.fill();
+
 
   ctx.restore();
 }
 
+
 /* =========================
-   BUCLE PRINCIPAL
+   DIBUJAR TODO
 ========================= */
 
 function draw() {
 
-  ctx.clearRect(0, 0, W, H);
+  ctx.clearRect(
+    0,
+    0,
+    W,
+    H
+  );
+
 
   drawSky();
+
   drawSun();
+
   drawBuildings();
 
-  for (const cloud of clouds) {
-    drawCloud(cloud);
+
+  for (
+    const cloud of clouds
+  ) {
+
+    drawCloud(
+      cloud
+    );
+
   }
 
+
   drawObstacles();
+
   drawCat();
 }
 
+
+/* =========================
+   BUCLE
+========================= */
+
 function gameLoop(time) {
 
-  const dt = Math.min(
-    (time - lastTime) / 1000,
-    0.033
-  );
+  const dt =
+    Math.min(
+      (time - lastTime) / 1000,
+      0.033
+    );
+
 
   lastTime = time;
 
+
   if (gameRunning) {
+
     update(dt);
+
   }
+
 
   draw();
 
-  requestAnimationFrame(gameLoop);
+
+  requestAnimationFrame(
+    gameLoop
+  );
 }
 
+
+/* =========================
+   INICIO
+========================= */
+
 resize();
+
 createBuildings();
 
-cat.y = H * .45;
+cat.y =
+  H * 0.45;
 
-requestAnimationFrame(gameLoop);
+
+lastTime =
+  performance.now();
+
+
+requestAnimationFrame(
+  gameLoop
+);
 </script>
 
 </body>
