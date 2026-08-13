@@ -698,22 +698,12 @@ function drawCloud(cloud) {
 ========================= */
 
 function drawTree(x, groundY) {
-
-  // Tronco.
   ctx.fillStyle = "#795548";
+  ctx.fillRect(x + 35, groundY - 90, 30, 90);
 
-  ctx.fillRect(
-    x + 35,
-    groundY - 90,
-    30,
-    90
-  );
-
-  // Ramas.
   ctx.strokeStyle = "#5d4037";
   ctx.lineWidth = 13;
   ctx.lineCap = "round";
-
   ctx.beginPath();
   ctx.moveTo(x + 50, groundY - 55);
   ctx.lineTo(x + 20, groundY - 105);
@@ -721,34 +711,18 @@ function drawTree(x, groundY) {
   ctx.lineTo(x + 82, groundY - 100);
   ctx.stroke();
 
-  // Copa.
   const leaves = [
-    [25, -125, 38],
-    [65, -130, 42],
-    [50, -160, 40],
-    [90, -110, 35],
-    [10, -100, 32]
+    [25, -125, 38, "#2e7d32"],
+    [65, -130, 42, "#388e3c"],
+    [50, -160, 40, "#43a047"],
+    [90, -110, 35, "#1b5e20"],
+    [10, -100, 32, "#2e7d32"]
   ];
 
-  for (let i = 0; i < leaves.length; i++) {
-    const [dx, dy, r] = leaves[i];
-
-    // Color fijo de cada hoja: nunca cambia durante el juego.
-    ctx.fillStyle = [
-      "#2e7d32",
-      "#388e3c",
-      "#43a047",
-      "#1b5e20"
-    ][i % 4];
-
+  for (const [dx, dy, r, color] of leaves) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(
-      x + dx,
-      groundY + dy,
-      r,
-      0,
-      Math.PI * 2
-    );
+    ctx.arc(x + dx, groundY + dy, r, 0, Math.PI * 2);
     ctx.fill();
   }
 }
