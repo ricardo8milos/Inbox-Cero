@@ -730,14 +730,16 @@ function drawTree(x, groundY) {
     [10, -100, 32]
   ];
 
-  for (const [dx, dy, r] of leaves) {
+  for (let i = 0; i < leaves.length; i++) {
+    const [dx, dy, r] = leaves[i];
 
+    // Color fijo de cada hoja: nunca cambia durante el juego.
     ctx.fillStyle = [
       "#2e7d32",
       "#388e3c",
       "#43a047",
       "#1b5e20"
-    ][Math.floor(Math.random() * 4)];
+    ][i % 4];
 
     ctx.beginPath();
     ctx.arc(
